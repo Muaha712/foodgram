@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Tag, Ingredient, Recipe
+from .models import Favorite, Tag, Ingredient, Recipe
 
 
 @admin.register(Tag)
@@ -18,6 +18,11 @@ class IngredientAdmin(admin.ModelAdmin):
 
 @admin.register(Recipe)
 class RecipeAdmin(admin.ModelAdmin):
-    list_display = ('name', 'author', 'cooking_time')
+    list_display = ('name', 'author', 'cooking_time', 'favorites_count')
     list_filter = ('tags', 'author')
     search_fields = ('name', 'author__username')
+    readonly_fields = ('favorites_count',)
+
+    @admin.display(description='Добавлений в избранное')
+    def favorites_count(self, obj):
+        return Favorite.objects.filter(recipe=obj).count()
