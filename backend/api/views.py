@@ -24,12 +24,14 @@ class TagViewSet(viewsets.ReadOnlyModelViewSet):
     """Вьюсет для тегов."""
     queryset = Tag.objects.all()
     serializer_class = TagSerializer
+    pagination_class = None
 
 
 class IngredientViewSet(viewsets.ReadOnlyModelViewSet):
     """Вьюсет только для чтения ингредиентов."""
     queryset = Ingredient.objects.all()
     serializer_class = IngredientSerializer
+    pagination_class = None
 
     def list(self, request, *args, **kwargs):
         name = request.query_params.get('name')
@@ -48,7 +50,7 @@ class RecipeViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = Recipe.objects.select_related('author').prefetch_related(
-            'tags', 'ingredients',
+            'tags', 'recipe_ingredients__ingredient',
         )
 
         author_id = self.request.query_params.get('author')
@@ -94,6 +96,16 @@ class RecipeViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        instance = serializer.instance
+        out_serializer = RecipeSerializer(
+            instance, context={'request': request}
+        )
+        return Response(out_serializer.data, status=status.HTTP_201_CREATED)
 
     def update(self, request, *args, **kwargs):
         recipe = self.get_object()
@@ -207,10 +219,11 @@ class RecipeViewSet(viewsets.ModelViewSet):
             lines.append('Пусто')
         else:
             for item in cart_items:
+                amount = item['total_amount'] or 0
                 lines.append(
                     f"{item['ingredient__name']} "
                     f"({item['ingredient__measurement_unit']}) - "
-                    f"{item['total_amount']}"
+                    f"{amount}"
                 )
 
         content = '\n'.join(lines) + '\n'

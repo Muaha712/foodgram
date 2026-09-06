@@ -8,6 +8,8 @@ from recipes.models import (
 )
 from users.serializers import UserSerializer
 
+from .fields import Base64ImageField
+
 
 class TagSerializer(serializers.ModelSerializer):
     """Сериализатор тегов."""
@@ -53,7 +55,7 @@ class RecipeSerializer(serializers.ModelSerializer):
     """Основной сериализатор рецепта."""
     author = serializers.SerializerMethodField()
     tags = TagSerializer(many=True, read_only=True)
-    ingredients = RecipeIngredientSerializer(many=True, read_only=True)
+    ingredients = serializers.SerializerMethodField()
     is_favorited = serializers.SerializerMethodField()
     is_in_shopping_cart = serializers.SerializerMethodField()
 
@@ -74,6 +76,10 @@ class RecipeSerializer(serializers.ModelSerializer):
 
     def get_author(self, obj):
         return UserSerializer(obj.author, context=self.context).data
+
+    def get_ingredients(self, obj):
+        ingredients = obj.recipe_ingredients.all()
+        return RecipeIngredientSerializer(ingredients, many=True).data
 
     def get_is_favorited(self, obj):
         request = self.context.get('request')
@@ -97,6 +103,7 @@ class RecipeIngredientInputSerializer(serializers.Serializer):
 
 class RecipeCreateSerializer(serializers.ModelSerializer):
     """Сериализатор для создания и обновления рецепта."""
+    image = Base64ImageField()
     ingredients = serializers.ListField(
         child=RecipeIngredientInputSerializer(),
         write_only=True,
