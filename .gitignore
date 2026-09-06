@@ -141,3 +141,7 @@ dmypy.json
 
 static/
 media/
+
+# Postman
+postman_collection/.postman/
+postman_collection/postman/
