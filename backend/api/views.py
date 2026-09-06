@@ -116,6 +116,27 @@ class RecipeViewSet(viewsets.ModelViewSet):
             )
         return super().update(request, *args, **kwargs)
 
+    def partial_update(self, request, *args, **kwargs):
+        recipe = self.get_object()
+        if recipe.author != request.user:
+            return Response(
+                {'detail': 'Редактировать рецепт может только его автор.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        data = request.data
+        if 'ingredients' not in data or 'tags' not in data:
+            return Response(
+                {'detail': 'Поля ingredients и tags обязательны.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = self.get_serializer(recipe, data=data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        out_serializer = RecipeSerializer(
+            serializer.instance, context={'request': request}
+        )
+        return Response(out_serializer.data)
+
     def destroy(self, request, *args, **kwargs):
         recipe = self.get_object()
         if recipe.author != request.user:

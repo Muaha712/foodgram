@@ -55,7 +55,7 @@ class UserWithRecipesSerializer(UserSerializer):
         fields = UserSerializer.Meta.fields + ('recipes', 'recipes_count')
 
     def get_recipes(self, obj):
-        from api.serializers import RecipeSerializer
+        from api.serializers import RecipeMinifiedSerializer
 
         limit = self.context.get('recipes_limit', 3)
         try:
@@ -63,7 +63,7 @@ class UserWithRecipesSerializer(UserSerializer):
         except (TypeError, ValueError):
             limit = 3
         recipes = obj.recipes.all()[:limit]
-        return RecipeSerializer(
+        return RecipeMinifiedSerializer(
             recipes,
             many=True,
             context=self.context,

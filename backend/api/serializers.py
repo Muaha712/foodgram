@@ -124,10 +124,22 @@ class RecipeCreateSerializer(serializers.ModelSerializer):
             'cooking_time',
         ]
 
+    def validate_cooking_time(self, value):
+        if value < 1:
+            raise serializers.ValidationError(
+                'Время приготовления должно быть не меньше 1.'
+            )
+        return value
+
     def validate_ingredients(self, value):
         if not value:
             raise serializers.ValidationError(
                 'Нужно указать хотя бы один ингредиент.')
+        ingredient_ids = [item.get('id') for item in value]
+        if len(ingredient_ids) != len(set(ingredient_ids)):
+            raise serializers.ValidationError(
+                'Ингредиенты не должны повторяться.'
+            )
         for item in value:
             if 'id' not in item or 'amount' not in item:
                 raise serializers.ValidationError(
@@ -144,6 +156,10 @@ class RecipeCreateSerializer(serializers.ModelSerializer):
         if not value:
             raise serializers.ValidationError(
                 'Нужно указать хотя бы один тег.')
+        if len(value) != len(set(value)):
+            raise serializers.ValidationError(
+                'Теги не должны повторяться.'
+            )
         tags_ids = [int(tag_id) for tag_id in value]
         valid_ids = set(
             Tag.objects.filter(id__in=tags_ids).values_list('id', flat=True))
