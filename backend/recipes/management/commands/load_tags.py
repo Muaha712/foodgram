@@ -11,7 +11,7 @@ TAGS_DATA = [
 
 
 class Command(BaseCommand):
-    help='Создаёт стандартные теги'
+    help = 'Создаёт стандартные теги'
 
     def handle(self, *args, **options):
         created = 0

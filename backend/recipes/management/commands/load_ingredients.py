@@ -8,7 +8,7 @@ from recipes.models import Ingredient
 
 
 class Command(BaseCommand):
-    help='Загружает ингредиенты из CSV-файла'
+    help = 'Загружает ингредиенты из CSV-файла'
 
     def handle(self, *args, **options):
         csv_path = Path(settings.BASE_DIR).parent / 'data' / 'ingredients.csv'
