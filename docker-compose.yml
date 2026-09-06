@@ -1,0 +1,54 @@
+volumes:
+  media:
+  pg_data:
+  static:
+
+services:
+  db:
+    image: postgres:13
+    env_file: .env
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    restart: always
+  migrations:
+    build: ./backend/
+    env_file: .env
+    depends_on:
+      - db
+    command: python manage.py migrate
+  collectstatic:
+    build: ./backend/
+    env_file: .env
+    depends_on:
+      - migrations
+    volumes:
+      - static:/static
+    command: python manage.py collectstatic --no-input
+  backend:
+    build: ./backend/
+    env_file: .env
+    volumes:
+      - static:/static
+      - media:/media
+    depends_on:
+      - db
+    restart: always
+  frontend:
+    env_file: .env
+    build: ./frontend/
+    command: cp -r /app/build/. /static/
+    depends_on:
+      - backend
+    volumes:
+      - static:/static
+  gateway:
+    build: ./nginx/
+    env_file: .env
+    depends_on:
+      - backend
+    ports:
+      - 80:80
+    volumes:
+      - static:/static
+      - media:/media
+    restart: always
