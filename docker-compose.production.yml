@@ -18,7 +18,7 @@ services:
     restart: always
 
   migrations:
-    image: muha712/foodgram_backend:latest
+    image: muha712/foodgram-backend:latest
     env_file: .env
     depends_on:
       db:
@@ -26,7 +26,7 @@ services:
     command: python manage.py migrate
 
   collectstatic:
-    image: muha712/foodgram_backend:latest
+    image: muha712/foodgram-backend:latest
     env_file: .env
     depends_on:
       db:
@@ -36,7 +36,7 @@ services:
     command: python manage.py collectstatic --no-input
 
   backend:
-    image: muha712/foodgram_backend:latest
+    image: muha712/foodgram-backend:latest
     depends_on:
       db:
         condition: service_healthy
