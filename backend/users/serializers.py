@@ -1,6 +1,7 @@
 from django.contrib.auth.password_validation import validate_password
 from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer
-from djoser.serializers import TokenCreateSerializer as BaseTokenCreateSerializer
+from djoser.serializers import (
+    TokenCreateSerializer as BaseTokenCreateSerializer)
 from djoser.serializers import UserSerializer as BaseUserSerializer
 from rest_framework import serializers
 

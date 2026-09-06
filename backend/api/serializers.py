@@ -7,7 +7,6 @@ from recipes.models import (
     Tag,
 )
 from users.serializers import UserSerializer
-
 from .fields import Base64ImageField
 
 
@@ -96,7 +95,6 @@ class RecipeSerializer(serializers.ModelSerializer):
 
 class RecipeIngredientInputSerializer(serializers.Serializer):
     """Строгая схема для элемента списка ингредиентов."""
-
     id = serializers.IntegerField()
     amount = serializers.IntegerField(min_value=1)
 
@@ -132,6 +130,7 @@ class RecipeCreateSerializer(serializers.ModelSerializer):
         return value
 
     def validate_ingredients(self, value):
+        """Проверка наличия каждого переданного идентификатора блюда."""
         if not value:
             raise serializers.ValidationError(
                 'Нужно указать хотя бы один ингредиент.')
@@ -171,7 +170,7 @@ class RecipeCreateSerializer(serializers.ModelSerializer):
         return tags_ids
 
     def create(self, validated_data):
-        """Создает новый объект модели Рецепт из данных запроса."""
+        """Создает новый объект модели рецепта из данных запроса."""
         ingredients_data = validated_data.pop('ingredients')
         tags_ids = validated_data.pop('tags')
         recipe = Recipe.objects.create(**validated_data)

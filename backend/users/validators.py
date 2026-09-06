@@ -5,12 +5,7 @@ from django.utils.deconstruct import deconstructible
 
 @deconstructible
 class ReservedUsernameValidator:
-    """Запрещает использовать зарезервированные имена пользователей.
-
-    Это полезно для случаев вроде username='me', когда этот никнейм нужен для
-    специальных маршрутов API и не должен быть доступен обычным пользователям.
-    """
-
+    """Запрещает использовать зарезервированные имена пользователей."""
     def __call__(self, value):
         if value in settings.RESERVED_USERNAMES:
             raise ValidationError(

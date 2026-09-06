@@ -9,7 +9,6 @@ from rest_framework.response import Response
 from recipes.models import (
     Favorite, Ingredient, Recipe, RecipeIngredient, ShoppingCart, Tag
 )
-
 from .serializers import (
     IngredientSerializer,
     RecipeCreateSerializer,
