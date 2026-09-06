@@ -1,8 +1,7 @@
 import string
-from io import BytesIO
 
 from django.db.models import Sum
-from django.http import FileResponse
+from django.http import HttpResponse
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -224,7 +223,7 @@ class RecipeViewSet(viewsets.ModelViewSet):
         """Вернуть список покупок в виде текстового файла."""
         cart_items = (
             RecipeIngredient.objects
-            .filter(recipe__shopping_cart__user=request.user)
+            .filter(recipe__in_shopping_carts__user=request.user)
             .values(
                 'ingredient__id',
                 'ingredient__name',
@@ -248,9 +247,9 @@ class RecipeViewSet(viewsets.ModelViewSet):
                 )
 
         content = '\n'.join(lines) + '\n'
-        return FileResponse(
-            BytesIO(content.encode('utf-8')),
-            as_attachment=True,
-            filename='shopping_list.txt',
+        response = HttpResponse(
+            content,
             content_type='text/plain; charset=utf-8',
         )
+        response['Content-Disposition'] = 'attachment; filename="shopping_list.txt"'
+        return response
