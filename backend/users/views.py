@@ -1,4 +1,4 @@
-from rest_framework import permissions, status, viewsets
+from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -6,26 +6,49 @@ from recipes.models import Subscription
 from .models import User
 from .serializers import (
     SetPasswordSerializer,
+    AvatarSerializer,
+    UserResponseSerializer,
     UserCreateSerializer,
     UserSerializer,
     UserWithRecipesSerializer,
 )
 
 
-class UserViewSet(viewsets.ModelViewSet):
+class UserViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
     """Вьюсет для работы с пользователями и подписками."""
     queryset = User.objects.all()
     serializer_class = UserSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.AllowAny]
+
+    def get_permissions(self):
+        if self.action in {'create', 'list', 'retrieve'}:
+            return [permissions.AllowAny()]
+        return [permissions.IsAuthenticated()]
 
     def get_serializer_class(self):
         if self.action == 'create':
             return UserCreateSerializer
         if self.action == 'set_password':
             return SetPasswordSerializer
+        if self.action == 'me_avatar':
+            return AvatarSerializer
         if self.action in {'subscriptions', 'subscribe'}:
             return UserWithRecipesSerializer
         return super().get_serializer_class()
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        return Response(
+            UserResponseSerializer(user).data,
+            status=status.HTTP_201_CREATED,
+        )
 
     @action(detail=False, methods=['get'])
     def me(self, request, *args, **kwargs):
@@ -40,20 +63,16 @@ class UserViewSet(viewsets.ModelViewSet):
     def me_avatar(self, request, *args, **kwargs):
         """Добавить или удалить аватар текущего пользователя."""
         if request.method == 'PUT':
-            avatar = request.FILES.get('avatar')
-            if not avatar:
-                return Response(
-                    {'detail': 'Не передан файл аватара.'},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            request.user.avatar = avatar
+            serializer = self.get_serializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            request.user.avatar = serializer.validated_data['avatar']
             request.user.save(update_fields=['avatar'])
-            serializer = UserSerializer(
+            response_serializer = UserSerializer(
                 request.user,
                 context={'request': request},
             )
             return Response({
-                'avatar': serializer.data['avatar'],
+                'avatar': response_serializer.data['avatar'],
             })
 
         request.user.avatar = None
@@ -75,14 +94,17 @@ class UserViewSet(viewsets.ModelViewSet):
             recipes_limit = int(recipes_limit)
         except (TypeError, ValueError):
             recipes_limit = 3
+        page = self.paginate_queryset(authors)
         serializer = UserWithRecipesSerializer(
-            authors,
+            page if page is not None else authors,
             many=True,
             context={
                 'request': request,
                 'recipes_limit': recipes_limit,
             },
         )
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
         return Response(serializer.data)
 
     @action(detail=True, methods=['post', 'delete'])
@@ -92,7 +114,7 @@ class UserViewSet(viewsets.ModelViewSet):
         if request.user == author:
             return Response(
                 {'detail': 'Нельзя подписаться на самого себя.'},
-                status=status.HTTP_403_FORBIDDEN,
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         if request.method == 'POST':

@@ -120,12 +120,13 @@ REST_FRAMEWORK = {
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
     'DEFAULT_PAGINATION_CLASS': (
-        'rest_framework.pagination.LimitOffsetPagination'
+        'api.pagination.LimitOffsetPagination'
     ),
     'PAGE_SIZE': 6,
 }
 
 AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend',
     'djoser.auth_backends.LoginFieldBackend',
 ]
 

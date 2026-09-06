@@ -1,11 +1,13 @@
 from django.contrib.auth.password_validation import validate_password
 from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer
+from djoser.serializers import TokenCreateSerializer as BaseTokenCreateSerializer
 from djoser.serializers import UserSerializer as BaseUserSerializer
 from rest_framework import serializers
 
 from recipes.models import Subscription
-
+from users.constants import MAX_LENGTH_USERNAME
 from .models import User
+from api.fields import Base64ImageField
 
 
 class UserSerializer(BaseUserSerializer):
@@ -73,7 +75,16 @@ class UserWithRecipesSerializer(UserSerializer):
 
 class UserCreateSerializer(BaseUserCreateSerializer):
     """Сериализатор для создания пользователя."""
-    avatar = serializers.ImageField(required=False, allow_null=True)
+    first_name = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        max_length=MAX_LENGTH_USERNAME
+    )
+    last_name = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        max_length=MAX_LENGTH_USERNAME
+    )
 
     class Meta(BaseUserCreateSerializer.Meta):
         model = User
@@ -84,13 +95,20 @@ class UserCreateSerializer(BaseUserCreateSerializer):
             'first_name',
             'last_name',
             'password',
-            'avatar',
         )
         read_only_fields = ('id',)
 
     def validate_password(self, value):
         validate_password(value)
         return value
+
+
+class UserResponseSerializer(serializers.ModelSerializer):
+    """Сериализатор ответа после регистрации."""
+
+    class Meta:
+        model = User
+        fields = ('id', 'email', 'username', 'first_name', 'last_name')
 
 
 class SetPasswordSerializer(serializers.Serializer):
@@ -113,3 +131,35 @@ class SetPasswordSerializer(serializers.Serializer):
         user.set_password(self.validated_data['new_password'])
         user.save(update_fields=['password'])
         return user
+
+
+class AvatarSerializer(serializers.Serializer):
+    """Сериализатор для добавления аватара текущего пользователя."""
+    avatar = Base64ImageField(required=True)
+
+
+class TokenCreateSerializer(BaseTokenCreateSerializer):
+    """Аутентификация пользователя по email и паролю, возвращает токен."""
+
+    password = serializers.CharField(
+        required=True,
+        write_only=True,
+        style={'input_type': 'password'},
+    )
+    email = serializers.EmailField(required=True)
+
+    def validate(self, attrs):
+        email = attrs.get('email')
+        password = attrs.get('password')
+        try:
+            user = User.objects.get(email=email)
+        except User.DoesNotExist as error:
+            raise serializers.ValidationError(
+                self.error_messages['invalid_credentials']
+            ) from error
+        if not user.check_password(password):
+            raise serializers.ValidationError(
+                self.error_messages['invalid_credentials']
+            )
+        self.user = user
+        return attrs
