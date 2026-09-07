@@ -10,4 +10,6 @@ router.register(r'ingredients', IngredientViewSet, basename='ingredients')
 router.register(r'recipes', RecipeViewSet, basename='recipes')
 router.register(r'users', UserViewSet, basename='users')
 
-urlpatterns = router.urls
+urlpatterns = [
+    path('', include(router.urls)),
+]
