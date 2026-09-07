@@ -250,5 +250,6 @@ class RecipeViewSet(viewsets.ModelViewSet):
             content,
             content_type='text/plain; charset=utf-8',
         )
-        response['Content-Disposition'] = 'attachment; filename="shopping_list.txt"'
+        response['Content-Disposition'] = (
+            'attachment; filename="shopping_list.txt"')
         return response
