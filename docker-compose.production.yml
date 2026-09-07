@@ -51,7 +51,7 @@ services:
     restart: always
 
   frontend:
-    image: muha712/foodgram-frontend
+    image: muha712/foodgram-frontend:latest
     env_file: .env
     command: cp -r /app/build/. /static/
     volumes:
