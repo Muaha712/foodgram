@@ -17,37 +17,15 @@ services:
       timeout: 10s
     restart: always
 
-  migrations:
-    image: muha712/foodgram-backend:latest
-    env_file: .env
-    depends_on:
-      db:
-        condition: service_healthy
-    command: python manage.py migrate
-
-  collectstatic:
-    image: muha712/foodgram-backend:latest
-    env_file: .env
-    depends_on:
-      db:
-        condition: service_healthy
-    volumes:
-      - static:/static
-    command: python manage.py collectstatic --no-input
-
   backend:
     image: muha712/foodgram-backend:latest
     depends_on:
       db:
         condition: service_healthy
-      migrations:
-        condition: service_completed_successfully
-      collectstatic:
-        condition: service_completed_successfully
     env_file: .env
     volumes:
       - static:/static
-      - media:/media
+      - media:/app/media
     restart: always
 
   frontend:
@@ -57,7 +35,7 @@ services:
     volumes:
       - static:/static
     depends_on:
-      - collectstatic
+      - backend
 
   gateway:
     image: muha712/foodgram-gateway:latest
