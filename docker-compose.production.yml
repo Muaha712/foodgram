@@ -58,7 +58,6 @@ services:
       - static:/static
     depends_on:
       - collectstatic
-    restart: always
 
   gateway:
     image: muha712/foodgram-gateway:latest
