@@ -56,6 +56,8 @@ services:
     command: cp -r /app/build/. /static/
     volumes:
       - static:/static
+    depends_on:
+      - collectstatic
     restart: always
 
   gateway:
