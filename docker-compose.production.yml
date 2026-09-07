@@ -61,7 +61,7 @@ services:
     restart: always
 
   gateway:
-    image: muha712/foodgram-gateway
+    image: muha712/foodgram-gateway:latest
     depends_on:
       backend:
         condition: service_started
