@@ -2,6 +2,7 @@ from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from .constants import RECIPE_LIMIT_FOR_SUBS
 from recipes.models import Subscription
 from .models import User
 from .serializers import (
@@ -27,8 +28,8 @@ class UserViewSet(
 
     def get_permissions(self):
         if self.action in {'create', 'list', 'retrieve'}:
-            return [permissions.AllowAny()]
-        return [permissions.IsAuthenticated()]
+            return (permissions.AllowAny(),)
+        return (permissions.IsAuthenticated(),)
 
     def get_serializer_class(self):
         if self.action == 'create':
@@ -89,11 +90,12 @@ class UserViewSet(
         authors = User.objects.filter(
             subscribers__user=request.user,
         ).distinct()
-        recipes_limit = request.query_params.get('recipes_limit', 3)
+        recipes_limit = request.query_params.get(
+            'recipes_limit', RECIPE_LIMIT_FOR_SUBS)
         try:
             recipes_limit = int(recipes_limit)
         except (TypeError, ValueError):
-            recipes_limit = 3
+            recipes_limit = RECIPE_LIMIT_FOR_SUBS
         page = self.paginate_queryset(authors)
         serializer = UserWithRecipesSerializer(
             page if page is not None else authors,
@@ -127,11 +129,12 @@ class UserViewSet(
                     {'detail': 'Вы уже подписаны на этого пользователя.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            recipes_limit = request.query_params.get('recipes_limit', 3)
+            recipes_limit = request.query_params.get(
+                'recipes_limit', RECIPE_LIMIT_FOR_SUBS)
             try:
                 recipes_limit = int(recipes_limit)
             except (TypeError, ValueError):
-                recipes_limit = 3
+                recipes_limit = RECIPE_LIMIT_FOR_SUBS
             serializer = UserWithRecipesSerializer(
                 author,
                 context={

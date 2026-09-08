@@ -1,4 +1,7 @@
+import string
+
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from .constants import (
@@ -6,9 +9,13 @@ from .constants import (
     MAX_TAG_SLUG_LENGTH,
     MAX_INGREDIENT_NAME_LENGTH,
     MAX_INGREDIENT_MEASUREMENT_UNIT_LENGTH,
-    MAX_RECIPE_NAME_LENGTH
+    MAX_RECIPE_NAME_LENGTH,
+    MIN_COOKING_TIME,
+    MAX_COOKING_TIME,
+    MIN_AMOUNT,
+    MAX_AMOUNT,
 )
-from .validators import TAG_SLUG_VALIDATOR, validate_image
+from .validators import validate_image
 
 
 class Tag(models.Model):
@@ -17,15 +24,14 @@ class Tag(models.Model):
     slug = models.SlugField(
         max_length=MAX_TAG_SLUG_LENGTH,
         unique=True,
-        validators=[TAG_SLUG_VALIDATOR],
     )
-
-    def __str__(self):
-        return self.name
 
     class Meta:
         verbose_name = 'тег'
         verbose_name_plural = 'теги'
+
+    def __str__(self):
+        return self.name
 
 
 class Ingredient(models.Model):
@@ -35,7 +41,12 @@ class Ingredient(models.Model):
         max_length=MAX_INGREDIENT_MEASUREMENT_UNIT_LENGTH)
 
     class Meta:
-        unique_together = ('name', 'measurement_unit')
+        constraints = [
+            models.UniqueConstraint(
+                fields=('name', 'measurement_unit'),
+                name='unique_ingredient_name_unit',
+            ),
+        ]
         verbose_name = 'ингредиент'
         verbose_name_plural = 'ингредиенты'
 
@@ -53,7 +64,7 @@ class Recipe(models.Model):
     name = models.CharField(max_length=MAX_RECIPE_NAME_LENGTH)
     image = models.ImageField(
         upload_to='recipes/',
-        validators=[validate_image]
+        validators=(validate_image,),
     )
     text = models.TextField()
     ingredients = models.ManyToManyField(
@@ -64,11 +75,39 @@ class Recipe(models.Model):
     tags = models.ManyToManyField(
         Tag, related_name='recipes'
     )
-    cooking_time = models.PositiveIntegerField()
+    cooking_time = models.PositiveSmallIntegerField(
+        validators=(
+            MinValueValidator(MIN_COOKING_TIME),
+            MaxValueValidator(MAX_COOKING_TIME)
+        )
+    )
     created_at = models.DateTimeField(auto_now_add=True)
+    short_link = models.SlugField(
+        max_length=10,
+        unique=True,
+        blank=True,
+        null=True,
+    )
 
     def __str__(self):
         return self.name
+
+    def generate_short_link(self):
+        """Генерирует короткую ссылку на основе ID рецепта."""
+        alphabet = string.ascii_letters + string.digits
+        value = self.pk
+        if value == 0:
+            return alphabet[0]
+        short = ''
+        while value > 0:
+            value, remainder = divmod(value, len(alphabet))
+            short = alphabet[remainder] + short
+        return short
+
+    def save(self, *args, **kwargs):
+        if not self.short_link:
+            self.short_link = self.generate_short_link()
+        super().save(*args, **kwargs)
 
     class Meta:
         verbose_name = 'рецепт'
@@ -84,10 +123,20 @@ class RecipeIngredient(models.Model):
     ingredient = models.ForeignKey(
         Ingredient, on_delete=models.CASCADE, related_name='recipe_ingredients'
     )
-    amount = models.PositiveIntegerField()
+    amount = models.PositiveSmallIntegerField(
+        validators=(
+            MinValueValidator(MIN_AMOUNT),
+            MaxValueValidator(MAX_AMOUNT)
+        )
+    )
 
     class Meta:
-        unique_together = ('recipe', 'ingredient')
+        constraints = [
+            models.UniqueConstraint(
+                fields=('recipe', 'ingredient'),
+                name='unique_recipe_ingredient',
+            ),
+        ]
         verbose_name = 'ингредиент в рецепте'
         verbose_name_plural = 'ингредиенты в рецептах'
 
@@ -106,7 +155,12 @@ class Favorite(models.Model):
     )
 
     class Meta:
-        unique_together = ('user', 'recipe')
+        constraints = [
+            models.UniqueConstraint(
+                fields=('user', 'recipe'),
+                name='unique_favorite',
+            ),
+        ]
         verbose_name = 'избранный рецепт'
         verbose_name_plural = 'избранные рецепты'
 
@@ -125,9 +179,17 @@ class ShoppingCart(models.Model):
     )
 
     class Meta:
-        unique_together = ('user', 'recipe')
+        constraints = [
+            models.UniqueConstraint(
+                fields=('user', 'recipe'),
+                name='unique_shopping_cart',
+            ),
+        ]
         verbose_name = 'рецепт в списке покупок'
         verbose_name_plural = 'рецепты в списках покупок'
+
+    def __str__(self):
+        return f"{self.user} — {self.recipe}"
 
 
 class Subscription(models.Model):
@@ -144,6 +206,11 @@ class Subscription(models.Model):
     )
 
     class Meta:
-        unique_together = ('user', 'author')
+        constraints = [
+            models.UniqueConstraint(
+                fields=('user', 'author'),
+                name='unique_subscription',
+            ),
+        ]
         verbose_name = 'подписка'
         verbose_name_plural = 'подписки'

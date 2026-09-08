@@ -1,21 +1,32 @@
-import string
-
 from django.db.models import Sum
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseRedirect
+from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from recipes.models import (
     Favorite, Ingredient, Recipe, RecipeIngredient, ShoppingCart, Tag
 )
+from .filtersets import IngredientFilter, RecipeFilter
 from .serializers import (
+    FavoriteSerializer,
     IngredientSerializer,
     RecipeCreateSerializer,
-    RecipeMinifiedSerializer,
     RecipeSerializer,
+    ShoppingCartSerializer,
     TagSerializer,
 )
+
+
+class ShortLinkRedirect(APIView):
+    """Перенаправление по короткой ссылке на рецепт."""
+
+    def get(self, request, short_code):
+        recipe = get_object_or_404(Recipe, short_link=short_code)
+        url = request.build_absolute_uri(f'/recipes/{recipe.pk}/')
+        return HttpResponseRedirect(url)
 
 
 class TagViewSet(viewsets.ReadOnlyModelViewSet):
@@ -30,45 +41,31 @@ class IngredientViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Ingredient.objects.all()
     serializer_class = IngredientSerializer
     pagination_class = None
+    filterset_class = IngredientFilter
 
-    def list(self, request, *args, **kwargs):
-        name = request.query_params.get('name')
-        if name:
-            self.queryset = self.queryset.filter(
-                name__startswith=name
-            )
-        return super().list(request, *args, **kwargs)
+
+class IsAuthorRecipe(permissions.BasePermission):
+    """Разрешение только для автора рецепта."""
+
+    def has_object_permission(self, request, view, obj):
+        if view.action in ('update',):
+            return obj.author == request.user
+        return True
 
 
 class RecipeViewSet(viewsets.ModelViewSet):
     """Основной API для рецептов (с эндпоинтами)."""
     queryset = Recipe.objects.all()
     serializer_class = RecipeSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = (permissions.IsAuthenticatedOrReadOnly, IsAuthorRecipe)
+    filterset_class = RecipeFilter
 
     def get_queryset(self):
         queryset = Recipe.objects.select_related('author').prefetch_related(
             'tags', 'recipe_ingredients__ingredient',
         )
 
-        author_id = self.request.query_params.get('author')
-        if author_id:
-            queryset = queryset.filter(author_id=author_id)
-
-        tags = self.request.query_params.getlist('tags')
-        if tags:
-            queryset = queryset.filter(tags__slug__in=tags).distinct()
-
         if self.request.user.is_authenticated:
-            if self._get_bool_param('is_favorited'):
-                queryset = queryset.filter(
-                    favorited_by__user=self.request.user
-                )
-            if self._get_bool_param('is_in_shopping_cart'):
-                queryset = queryset.filter(
-                    in_shopping_carts__user=self.request.user
-                )
-
             favorite_ids = Favorite.objects.filter(
                 user=self.request.user
             ).values_list('recipe_id', flat=True)
@@ -81,136 +78,79 @@ class RecipeViewSet(viewsets.ModelViewSet):
 
         return queryset.distinct()
 
-    def _get_bool_param(self, name):
-        """Проверить query param как булево значение."""
-        value = self.request.query_params.get(name)
-        return value and value.lower() in ('1', 'true')
-
     def get_serializer_class(self):
-        if self.action in {'create', 'update', 'partial_update'}:
-
+        if self.action in ('create', 'update'):
             return RecipeCreateSerializer
         return RecipeSerializer
 
-    def perform_create(self, serializer):
-        serializer.save(author=self.request.user)
-
-    def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        self.perform_create(serializer)
-        instance = serializer.instance
-        out_serializer = RecipeSerializer(
-            instance, context={'request': request}
-        )
-        return Response(out_serializer.data, status=status.HTTP_201_CREATED)
-
-    def update(self, request, *args, **kwargs):
-        recipe = self.get_object()
-        if recipe.author != request.user:
-            return Response(
-                {'detail': 'Редактировать рецепт может только его автор.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        return super().update(request, *args, **kwargs)
-
-    def partial_update(self, request, *args, **kwargs):
-        recipe = self.get_object()
-        if recipe.author != request.user:
-            return Response(
-                {'detail': 'Редактировать рецепт может только его автор.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        data = request.data
-        if 'ingredients' not in data or 'tags' not in data:
-            return Response(
-                {'detail': 'Поля ingredients и tags обязательны.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        serializer = self.get_serializer(recipe, data=data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        self.perform_update(serializer)
-        out_serializer = RecipeSerializer(
-            serializer.instance, context={'request': request}
-        )
-        return Response(out_serializer.data)
-
-    def destroy(self, request, *args, **kwargs):
-        recipe = self.get_object()
-        if recipe.author != request.user:
-            return Response(
-                {'detail': 'Удалять рецепт может только его автор.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        return super().destroy(request, *args, **kwargs)
-
-    def _toggle_relation(self, request, model_class, relation_name):
-        """Создать или удалить связь между пользователем и рецептом."""
+    @action(
+        detail=True,
+        methods=['post', 'delete'],
+        mapping={
+            'post': 'favorite', 'delete': 'remove'},
+        permission_classes=[permissions.IsAuthenticated]
+    )
+    def favorite(self, request, *args, **kwargs):
+        """Добавить или удалить рецепт из избранного."""
         recipe = self.get_object()
 
         if request.method == 'POST':
-            _, created = model_class.objects.get_or_create(
-                user=request.user,
-                recipe=recipe,
+            serializer = FavoriteSerializer(
+                data={'recipe': recipe.pk},
+                context={'request': request, 'user': request.user}
             )
-            if not created:
-                return Response(
-                    {'detail': f'Рецепт уже есть в {relation_name}.'},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            return Response(
-                RecipeMinifiedSerializer(
-                    recipe, context={'request': request}).data,
-                status=status.HTTP_201_CREATED,
-            )
+            serializer.is_valid(raise_exception=True)
+            serializer.save(user=request.user)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-        obj = model_class.objects.filter(
+        deleted, _ = Favorite.objects.filter(
             user=request.user,
             recipe=recipe,
-        ).first()
-        if obj is None:
+        ).delete()
+        if not deleted:
             return Response(
-                {'detail': f'Рецепта нет в {relation_name}.'},
+                {'detail': 'Рецепта нет в избранном.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        obj.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(
         detail=True,
         methods=['post', 'delete'],
-        permission_classes=[permissions.IsAuthenticated]
-    )
-    def favorite(self, request, *args, **kwargs):
-        """Добавить или удалить рецепт из избранного."""
-        return self._toggle_relation(request, Favorite, 'избранном')
-
-    @action(
-        detail=True,
-        methods=['post', 'delete'],
+        mapping={
+            'post': 'shopping-cart', 'delete': 'remove-from-shopping-cart'},
         permission_classes=[permissions.IsAuthenticated]
     )
     def shopping_cart(self, request, *args, **kwargs):
         """Добавить или удалить рецепт из списка покупок."""
-        return self._toggle_relation(request, ShoppingCart, 'списке покупок')
+        recipe = self.get_object()
+
+        if request.method == 'POST':
+            serializer = ShoppingCartSerializer(
+                data={'recipe': recipe.pk},
+                context={'request': request, 'user': request.user}
+            )
+            serializer.is_valid(raise_exception=True)
+            serializer.save(user=request.user)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+        deleted, _ = ShoppingCart.objects.filter(
+            user=request.user,
+            recipe=recipe,
+        ).delete()
+        if not deleted:
+            return Response(
+                {'detail': 'Рецепта нет в списке покупок.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=['get'], url_path='get-link')
     def get_link(self, request, *args, **kwargs):
         """Вернуть короткую ссылку на рецепт."""
         recipe = self.get_object()
-
-        alphabet = string.ascii_letters + string.digits
-        value = recipe.pk
-        if value == 0:
-            short = alphabet[0]
-        else:
-            short = ''
-            while value > 0:
-                value, remainder = divmod(value, len(alphabet))
-                short = alphabet[remainder] + short
-
         return Response({
-            'short-link': request.build_absolute_uri(f'/s/{short}'),
+            'short-link': request.build_absolute_uri(f'/s/{recipe.short_link}'),
         })
 
     @action(

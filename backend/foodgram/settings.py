@@ -2,11 +2,13 @@ import os
 from dotenv import load_dotenv
 from pathlib import Path
 
+from api.constants import PAGINATION_LIMIT
+
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.getenv('SECRET_KEY')
+SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-k8f3j2m9x7p1q5w6z0a4b8c2d6e0f1g3h5i7j9l2')
 
 DEBUG = os.getenv('DEBUG') == 'True'
 
@@ -115,10 +117,13 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework.authentication.TokenAuthentication',
     ],
+    'DEFAULT_FILTER_BACKENDS': [
+        'django_filters.rest_framework.DjangoFilterBackend',
+    ],
     'DEFAULT_PAGINATION_CLASS': (
-        'api.pagination.CustomLimitOffsetPagination'
+        'api.pagination.LimitOffsetPagination'
     ),
-    'PAGE_SIZE': 6,
+    'PAGE_SIZE': PAGINATION_LIMIT,
 }
 
 AUTHENTICATION_BACKENDS = [
@@ -134,12 +139,13 @@ DJOSER = {
         'set_password': 'users.serializers.SetPasswordSerializer',
         'token_create': 'users.serializers.TokenCreateSerializer',
     },
+    'PERMISSIONS': {
+        'user_list': (
+            'rest_framework.permissions.AllowAny',
+        ),
+    },
 }
 
 RESERVED_USERNAMES = ('me',)
 
 AUTH_USER_MODEL = 'users.User'
-
-CORS_ALLOWED_ORIGINS = [
-    os.getenv('FRONTEND_URL', 'http://localhost:3000'),
-]

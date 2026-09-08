@@ -3,12 +3,13 @@ from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer
 from djoser.serializers import (
     TokenCreateSerializer as BaseTokenCreateSerializer)
 from djoser.serializers import UserSerializer as BaseUserSerializer
+from drf_extra_fields.fields import Base64ImageField
 from rest_framework import serializers
 
+from .constants import RECIPE_LIMIT_FOR_SUBS
 from recipes.models import Subscription
 from users.constants import MAX_LENGTH_USERNAME
 from .models import User
-from api.fields import Base64ImageField
 
 
 class UserSerializer(BaseUserSerializer):
@@ -34,12 +35,14 @@ class UserSerializer(BaseUserSerializer):
 
     def get_is_subscribed(self, obj):
         request = self.context.get('request')
-        if request is None or not request.user.is_authenticated:
-            return False
-        return Subscription.objects.filter(
-            user=request.user,
-            author=obj,
-        ).exists()
+        return (
+            request is not None
+            and request.user.is_authenticated
+            and Subscription.objects.filter(
+                user=request.user,
+                author=obj,
+            ).exists()
+        )
 
 
 class UserWithRecipesSerializer(UserSerializer):
@@ -58,7 +61,7 @@ class UserWithRecipesSerializer(UserSerializer):
     def get_recipes(self, obj):
         from api.serializers import RecipeMinifiedSerializer
 
-        limit = self.context.get('recipes_limit', 3)
+        limit = self.context.get('recipes_limit', RECIPE_LIMIT_FOR_SUBS)
         try:
             limit = int(limit)
         except (TypeError, ValueError):

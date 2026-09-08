@@ -1,15 +1,25 @@
-from django.urls import path, include
+from django.urls import path
 from rest_framework import routers
 
-from .views import TagViewSet, IngredientViewSet, RecipeViewSet
+from .views import (
+    IngredientViewSet,
+    RecipeViewSet,
+    ShortLinkRedirect,
+    TagViewSet,
+)
 from users.views import UserViewSet
 
 router = routers.DefaultRouter()
-router.register(r'tags', TagViewSet, basename='tags')
-router.register(r'ingredients', IngredientViewSet, basename='ingredients')
-router.register(r'recipes', RecipeViewSet, basename='recipes')
-router.register(r'users', UserViewSet, basename='users')
+router.register('tags', TagViewSet, basename='tags')
+router.register('ingredients', IngredientViewSet, basename='ingredients')
+router.register('recipes', RecipeViewSet, basename='recipes')
+router.register('users', UserViewSet, basename='users')
 
 urlpatterns = [
+    path(
+        's/<str:short_code>/',
+        ShortLinkRedirect.as_view(),
+        name='short-link-redirect',
+    ),
     path('', include(router.urls)),
 ]

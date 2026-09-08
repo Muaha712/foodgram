@@ -5,7 +5,7 @@ from .models import User
 
 
 @admin.register(User)
-class CustomUserAdmin(BaseUserAdmin):
+class FoodgramUserAdmin(BaseUserAdmin):
     list_display = (
         'username',
         'email',
