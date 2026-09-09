@@ -8,11 +8,18 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-k8f3j2m9x7p1q5w6z0a4b8c2d6e0f1g3h5i7j9l2')
+SECRET_KEY = os.getenv(
+    'SECRET_KEY',
+    'django-insecure-k8f3j2m9x7p1q5w6z0a4b8c2d6e0f1g3h5i7j9l2'
+)
 
 DEBUG = os.getenv('DEBUG') == 'True'
 
-ALLOWED_HOSTS = [host.strip() for host in os.getenv("ALLOWED_HOSTS", "").split(",") if host.strip()]
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv("ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -61,7 +68,14 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'foodgram.wsgi.application'
 
-if os.getenv('DB_HOST'):
+if DEBUG:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
+elif os.getenv('DB_HOST'):
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
@@ -145,7 +159,5 @@ DJOSER = {
         ),
     },
 }
-
-RESERVED_USERNAMES = ('me',)
 
 AUTH_USER_MODEL = 'users.User'

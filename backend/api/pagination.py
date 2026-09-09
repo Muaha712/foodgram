@@ -1,5 +1,6 @@
 from rest_framework.pagination import (
-    LimitOffsetPagination as BaseLimitOffsetPagination)
+    LimitOffsetPagination as BaseLimitOffsetPagination,
+)
 
 from .constants import PAGINATION_LIMIT
 

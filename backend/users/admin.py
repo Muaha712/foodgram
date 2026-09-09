@@ -13,7 +13,7 @@ class FoodgramUserAdmin(BaseUserAdmin):
         'last_name',
         'is_active',
     )
-    list_filter = ('is_active', 'is_staff', 'is_superuser', 'role')
+    list_filter = ('is_active', 'is_staff', 'is_superuser')
     search_fields = ('username', 'email', 'first_name', 'last_name')
 
     fieldsets = (
@@ -23,7 +23,6 @@ class FoodgramUserAdmin(BaseUserAdmin):
             'last_name',
             'username',
             'avatar',
-            'role'
         )}),
         ('Permissions', {'fields': (
             'is_active',
@@ -40,9 +39,9 @@ class FoodgramUserAdmin(BaseUserAdmin):
             'classes': ('wide',),
             'fields': (
                 'email',
-                'username',
                 'first_name',
                 'last_name',
+                'username',
                 'password1',
                 'password2'
             ),

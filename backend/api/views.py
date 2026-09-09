@@ -85,23 +85,25 @@ class RecipeViewSet(viewsets.ModelViewSet):
 
     @action(
         detail=True,
-        methods=['post', 'delete'],
-        mapping={
-            'post': 'favorite', 'delete': 'remove'},
-        permission_classes=[permissions.IsAuthenticated]
+        methods=['post'],
+        permission_classes=(permissions.IsAuthenticated,)
     )
     def favorite(self, request, *args, **kwargs):
-        """Добавить или удалить рецепт из избранного."""
+        """Добавить рецепт в избранное."""
         recipe = self.get_object()
 
-        if request.method == 'POST':
-            serializer = FavoriteSerializer(
-                data={'recipe': recipe.pk},
-                context={'request': request, 'user': request.user}
-            )
-            serializer.is_valid(raise_exception=True)
-            serializer.save(user=request.user)
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        serializer = FavoriteSerializer(
+            data={'recipe': recipe.pk},
+            context={'request': request, 'user': request.user}
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save(user=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @favorite.mapping.delete
+    def remove(self, request, *args, **kwargs):
+        """Удалить рецепт из избранного."""
+        recipe = self.get_object()
 
         deleted, _ = Favorite.objects.filter(
             user=request.user,
@@ -116,23 +118,25 @@ class RecipeViewSet(viewsets.ModelViewSet):
 
     @action(
         detail=True,
-        methods=['post', 'delete'],
-        mapping={
-            'post': 'shopping-cart', 'delete': 'remove-from-shopping-cart'},
-        permission_classes=[permissions.IsAuthenticated]
+        methods=['post'],
+        permission_classes=(permissions.IsAuthenticated,)
     )
     def shopping_cart(self, request, *args, **kwargs):
-        """Добавить или удалить рецепт из списка покупок."""
+        """Добавить рецепт в список покупок."""
         recipe = self.get_object()
 
-        if request.method == 'POST':
-            serializer = ShoppingCartSerializer(
-                data={'recipe': recipe.pk},
-                context={'request': request, 'user': request.user}
-            )
-            serializer.is_valid(raise_exception=True)
-            serializer.save(user=request.user)
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        serializer = ShoppingCartSerializer(
+            data={'recipe': recipe.pk},
+            context={'request': request, 'user': request.user}
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save(user=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @shopping_cart.mapping.delete
+    def remove_from_shopping_cart(self, request, *args, **kwargs):
+        """Удалить рецепт из списка покупок."""
+        recipe = self.get_object()
 
         deleted, _ = ShoppingCart.objects.filter(
             user=request.user,
@@ -156,7 +160,7 @@ class RecipeViewSet(viewsets.ModelViewSet):
     @action(
         detail=False,
         methods=['get'],
-        permission_classes=[permissions.IsAuthenticated]
+        permission_classes=(permissions.IsAuthenticated,)
     )
     def download_shopping_cart(self, request):
         """Вернуть список покупок в виде текстового файла."""
