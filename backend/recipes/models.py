@@ -106,7 +106,10 @@ class Recipe(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.short_link:
+            super().save(*args, **kwargs)
             self.short_link = self.generate_short_link()
+            super().save(update_fields=('short_link',))
+            return
         super().save(*args, **kwargs)
 
     class Meta:

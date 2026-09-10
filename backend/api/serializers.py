@@ -146,9 +146,14 @@ class RecipeSerializer(serializers.ModelSerializer):
 class RecipeIngredientInputSerializer(serializers.ModelSerializer):
     """Строгая схема для элемента списка ингредиентов."""
 
+    id = serializers.PrimaryKeyRelatedField(
+        source='ingredient',
+        queryset=Ingredient.objects.all(),
+    )
+
     class Meta:
         model = RecipeIngredient
-        fields = ('ingredient', 'amount')
+        fields = ('id', 'amount')
 
 
 class RecipeCreateSerializer(serializers.ModelSerializer):
@@ -175,6 +180,13 @@ class RecipeCreateSerializer(serializers.ModelSerializer):
             'cooking_time',
         )
 
+    def validate_image(self, value):
+        if not value:
+            raise serializers.ValidationError(
+                'Изображение обязательно.'
+            )
+        return value
+
     def validate_tags(self, value):
         """Проверка уникальности тегов."""
         if len(value) != len(set(value)):
@@ -191,16 +203,23 @@ class RecipeCreateSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        """Проверка наличия ингредиентов и тегов при создании."""
+        """Проверяет обязательные и переданные составные поля рецепта."""
         if self.instance is None:
-            ingredients = attrs.get('ingredients', [])
-            if not ingredients:
+            if not attrs.get('ingredients'):
                 raise serializers.ValidationError(
                     'Нужно указать хотя бы один ингредиент.')
-            tags = attrs.get('tags', [])
-            if not tags:
+            if not attrs.get('tags'):
                 raise serializers.ValidationError(
                     'Нужно указать хотя бы один тег.')
+        else:
+            if 'ingredients' not in attrs or not attrs['ingredients']:
+                raise serializers.ValidationError(
+                    {'ingredients': 'Нужно указать хотя бы один ингредиент.'}
+                )
+            if 'tags' not in attrs or not attrs['tags']:
+                raise serializers.ValidationError(
+                    {'tags': 'Нужно указать хотя бы один тег.'}
+                )
         return attrs
 
     def _create_recipe_ingredients(self, recipe, ingredients_data):
@@ -230,11 +249,13 @@ class RecipeCreateSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         """Обновляет данные объекта модели Recipes."""
-        ingredients_data = validated_data.pop('ingredients')
-        tags = validated_data.pop('tags')
+        ingredients_data = validated_data.pop('ingredients', None)
+        tags = validated_data.pop('tags', None)
 
         instance = super().update(instance, validated_data)
-        instance.recipe_ingredients.all().delete()
-        self._create_recipe_ingredients(instance, ingredients_data)
-        instance.tags.set(tags)
+        if ingredients_data is not None:
+            instance.recipe_ingredients.all().delete()
+            self._create_recipe_ingredients(instance, ingredients_data)
+        if tags is not None:
+            instance.tags.set(tags)
         return instance

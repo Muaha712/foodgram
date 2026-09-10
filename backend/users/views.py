@@ -6,6 +6,7 @@ from djoser.views import UserViewSet as BaseUserViewSet
 from recipes.models import Subscription
 from .models import User
 from .serializers import (
+    AvatarSerializer,
     SubscriptionSerializer,
     UserSerializer,
     UserWithRecipesSerializer,
@@ -15,7 +16,6 @@ from .serializers import (
 class UserViewSet(BaseUserViewSet):
     """Вьюсет для работы с пользователями и подписками."""
     queryset = User.objects.all()
-    serializer_class = UserSerializer
     permission_classes = (permissions.AllowAny,)
 
     @action(
@@ -35,7 +35,10 @@ class UserViewSet(BaseUserViewSet):
     )
     def me_avatar(self, request, *args, **kwargs):
         """Добавить аватар текущего пользователя."""
-        serializer = self.get_serializer(data=request.data)
+        serializer = AvatarSerializer(
+            data=request.data,
+            context={'request': request},
+        )
         serializer.is_valid(raise_exception=True)
         request.user.avatar = serializer.validated_data['avatar']
         request.user.save(update_fields=['avatar'])
@@ -85,11 +88,14 @@ class UserViewSet(BaseUserViewSet):
         """Подписаться на пользователя."""
         author = self.get_object()
         serializer = SubscriptionSerializer(
-            data={'author': author.pk},
+            data={
+                'user': request.user.pk,
+                'author': author.pk,
+            },
             context={'request': request, 'user': request.user},
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save(user=request.user)
+        serializer.save()
         return Response(
             serializer.data,
             status=status.HTTP_201_CREATED,

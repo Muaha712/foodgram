@@ -1,5 +1,5 @@
 import django_filters
-from recipes.models import Ingredient, Recipe, Tag
+from recipes.models import Ingredient, Recipe
 
 
 class IngredientFilter(django_filters.FilterSet):
@@ -13,12 +13,13 @@ class IngredientFilter(django_filters.FilterSet):
 
 class RecipeFilter(django_filters.FilterSet):
     tags = django_filters.AllValuesMultipleFilter(
-        field_name='tags',
-        to_field_name='slug',
+        field_name='tags__slug',
     )
     author = django_filters.NumberFilter(method='filter_author')
-    is_favorited = django_filters.BooleanFilter(method='filter_is_favorited')
-    is_in_shopping_cart = django_filters.BooleanFilter(
+    is_favorited = django_filters.NumberFilter(
+        method='filter_is_favorited',
+    )
+    is_in_shopping_cart = django_filters.NumberFilter(
         method='filter_is_in_shopping_cart',
     )
 
@@ -30,11 +31,20 @@ class RecipeFilter(django_filters.FilterSet):
         return queryset.filter(author_id=value)
 
     def filter_is_favorited(self, queryset, name, value):
-        if value:
-            return queryset.filter(favorited_by__user=self.request.user)
-        return queryset
+        return self._filter_by_user_relation(
+            queryset, value, 'favorited_by')
 
     def filter_is_in_shopping_cart(self, queryset, name, value):
-        if value:
-            return queryset.filter(in_shopping_carts__user=self.request.user)
-        return queryset
+        return self._filter_by_user_relation(
+            queryset, value, 'in_shopping_carts')
+
+    def _filter_by_user_relation(self, queryset, value, relation):
+        if value not in (0, 1):
+            return queryset
+        if not self.request.user.is_authenticated:
+            return queryset.none() if value else queryset
+        lookup = {f'{relation}__user_id': self.request.user.id}
+        return (
+            queryset.filter(**lookup) if value
+            else queryset.exclude(**lookup)
+        ).distinct()

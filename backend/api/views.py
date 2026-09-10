@@ -48,7 +48,7 @@ class IsAuthorRecipe(permissions.BasePermission):
     """Разрешение только для автора рецепта."""
 
     def has_object_permission(self, request, view, obj):
-        if view.action in ('update',):
+        if view.action in ('update', 'partial_update', 'destroy'):
             return obj.author == request.user
         return True
 
@@ -79,7 +79,7 @@ class RecipeViewSet(viewsets.ModelViewSet):
         return queryset.distinct()
 
     def get_serializer_class(self):
-        if self.action in ('create', 'update'):
+        if self.action in ('create', 'update', 'partial_update'):
             return RecipeCreateSerializer
         return RecipeSerializer
 
@@ -93,11 +93,11 @@ class RecipeViewSet(viewsets.ModelViewSet):
         recipe = self.get_object()
 
         serializer = FavoriteSerializer(
-            data={'recipe': recipe.pk},
+            data={'user': request.user.pk, 'recipe': recipe.pk},
             context={'request': request, 'user': request.user}
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save(user=request.user)
+        serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @favorite.mapping.delete
@@ -126,11 +126,11 @@ class RecipeViewSet(viewsets.ModelViewSet):
         recipe = self.get_object()
 
         serializer = ShoppingCartSerializer(
-            data={'recipe': recipe.pk},
+            data={'user': request.user.pk, 'recipe': recipe.pk},
             context={'request': request, 'user': request.user}
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save(user=request.user)
+        serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @shopping_cart.mapping.delete

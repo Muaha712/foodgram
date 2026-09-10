@@ -147,17 +147,19 @@ AUTHENTICATION_BACKENDS = [
 DJOSER = {
     'LOGIN_FIELD': 'email',
     'SERIALIZERS': {
-        'user_create': 'users.serializers.UserCreateSerializer',
+        'user_create': 'djoser.serializers.UserCreateSerializer',
         'user': 'users.serializers.UserSerializer',
         'current_user': 'users.serializers.UserSerializer',
-        'set_password': 'users.serializers.SetPasswordSerializer',
-        'token_create': 'users.serializers.TokenCreateSerializer',
+        'set_password': 'djoser.serializers.SetPasswordSerializer',
+        'token_create': 'djoser.serializers.TokenCreateSerializer',
     },
     'PERMISSIONS': {
         'user_list': (
             'rest_framework.permissions.AllowAny',
         ),
     },
+    'USER_CREATE_FIELDS': (
+        'username', 'email', 'first_name', 'last_name', 'password'),
 }
 
 AUTH_USER_MODEL = 'users.User'
