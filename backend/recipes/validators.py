@@ -5,6 +5,7 @@ IMAGE_EXTENSION_VALIDATOR = FileExtensionValidator(
     allowed_extensions=['jpg', 'jpeg', 'png', 'gif']
 )
 
+
 def validate_image(value):
     """Валидация загружаемого изображения.
 
