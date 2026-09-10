@@ -10,6 +10,7 @@ from recipes.models import (
     Favorite, Ingredient, Recipe, RecipeIngredient, ShoppingCart, Tag
 )
 from .filtersets import IngredientFilter, RecipeFilter
+from .permissions import IsAuthorRecipe
 from .serializers import (
     FavoriteSerializer,
     IngredientSerializer,
@@ -44,15 +45,6 @@ class IngredientViewSet(viewsets.ReadOnlyModelViewSet):
     filterset_class = IngredientFilter
 
 
-class IsAuthorRecipe(permissions.BasePermission):
-    """Разрешение только для автора рецепта."""
-
-    def has_object_permission(self, request, view, obj):
-        if view.action in ('update', 'partial_update', 'destroy'):
-            return obj.author == request.user
-        return True
-
-
 class RecipeViewSet(viewsets.ModelViewSet):
     """Основной API для рецептов (с эндпоинтами)."""
     queryset = Recipe.objects.all()
@@ -80,7 +72,7 @@ class RecipeViewSet(viewsets.ModelViewSet):
         return queryset.distinct()
 
     def get_serializer_class(self):
-        if self.action in ('create', 'update', 'partial_update'):
+        if self.action in ('create', 'partial_update'):
             return RecipeCreateSerializer
         return RecipeSerializer
 

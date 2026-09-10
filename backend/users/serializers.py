@@ -56,8 +56,12 @@ class UserWithRecipesSerializer(UserSerializer):
         from api.serializers import RecipeMinifiedSerializer
 
         request = self.context.get('request')
-        limit = int(
-            request.query_params.get('recipes_limit', RECIPE_LIMIT_FOR_SUBS)
+        recipes_limit = request.query_params.get('recipes_limit')
+        limit = (
+            int(recipes_limit)
+            if recipes_limit and recipes_limit.isdigit()
+            and int(recipes_limit) > 0
+            else RECIPE_LIMIT_FOR_SUBS
         )
         recipes = obj.recipes.all()[:limit]
         return RecipeMinifiedSerializer(

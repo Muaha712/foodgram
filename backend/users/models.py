@@ -1,6 +1,8 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from .constants import MAX_LENGTH_EMAIL, MAX_LENGTH_NICK
+
 
 class User(AbstractUser):
     """
@@ -14,16 +16,15 @@ class User(AbstractUser):
 
     first_name = models.CharField(
         'Имя',
-        max_length=150,
-        blank=False,
+        max_length=MAX_LENGTH_NICK,
     )
     last_name = models.CharField(
         'Фамилия',
-        max_length=150,
-        blank=False,
+        max_length=MAX_LENGTH_NICK,
     )
     email = models.EmailField(
         'Почта',
+        max_length=MAX_LENGTH_EMAIL,
         unique=True,
     )
     avatar = models.ImageField(upload_to='avatars', blank=True, null=True)

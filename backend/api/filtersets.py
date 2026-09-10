@@ -1,9 +1,10 @@
-import django_filters
+from django_filters import rest_framework as filters
+
 from recipes.models import Ingredient, Recipe
 
 
-class IngredientFilter(django_filters.FilterSet):
-    name = django_filters.CharFilter(
+class IngredientFilter(filters.FilterSet):
+    name = filters.CharFilter(
         field_name='name', lookup_expr='istartswith')
 
     class Meta:
@@ -11,15 +12,15 @@ class IngredientFilter(django_filters.FilterSet):
         fields = ('name',)
 
 
-class RecipeFilter(django_filters.FilterSet):
-    tags = django_filters.AllValuesMultipleFilter(
+class RecipeFilter(filters.FilterSet):
+    tags = filters.AllValuesMultipleFilter(
         field_name='tags__slug',
     )
-    author = django_filters.NumberFilter(method='filter_author')
-    is_favorited = django_filters.NumberFilter(
+    author = filters.NumberFilter(method='filter_author')
+    is_favorited = filters.BooleanFilter(
         method='filter_is_favorited',
     )
-    is_in_shopping_cart = django_filters.NumberFilter(
+    is_in_shopping_cart = filters.BooleanFilter(
         method='filter_is_in_shopping_cart',
     )
 
@@ -39,7 +40,7 @@ class RecipeFilter(django_filters.FilterSet):
             queryset, value, 'in_shopping_carts')
 
     def _filter_by_user_relation(self, queryset, value, relation):
-        if value not in (0, 1):
+        if value is None:
             return queryset
         if not self.request.user.is_authenticated:
             return queryset.none() if value else queryset

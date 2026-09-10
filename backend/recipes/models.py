@@ -14,6 +14,7 @@ from .constants import (
     MAX_COOKING_TIME,
     MIN_AMOUNT,
     MAX_AMOUNT,
+    SHORT_LINK_MAX_LENGTH
 )
 from .validators import validate_image
 
@@ -29,6 +30,7 @@ class Tag(models.Model):
     class Meta:
         verbose_name = 'тег'
         verbose_name_plural = 'теги'
+        ordering = ('name',)
 
     def __str__(self):
         return self.name
@@ -49,6 +51,7 @@ class Ingredient(models.Model):
         ]
         verbose_name = 'ингредиент'
         verbose_name_plural = 'ингредиенты'
+        ordering = ('name',)
 
     def __str__(self):
         return f"{self.name} ({self.measurement_unit})"
@@ -83,19 +86,23 @@ class Recipe(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     short_link = models.SlugField(
-        max_length=10,
+        max_length=SHORT_LINK_MAX_LENGTH,
         unique=True,
-        blank=True,
         null=True,
     )
+
+    class Meta:
+        verbose_name = 'рецепт'
+        verbose_name_plural = 'рецепты'
+        ordering = ('-created_at',)
 
     def __str__(self):
         return self.name
 
-    def generate_short_link(self):
+    def generate_short_link(self, value=None):
         """Генерирует короткую ссылку на основе ID рецепта."""
         alphabet = string.ascii_letters + string.digits
-        value = self.pk
+        value = self.pk if value is None else value
         if value == 0:
             return alphabet[0]
         short = ''
@@ -107,15 +114,16 @@ class Recipe(models.Model):
     def save(self, *args, **kwargs):
         if not self.short_link:
             super().save(*args, **kwargs)
-            self.short_link = self.generate_short_link()
+            value = self.pk
+            self.short_link = self.generate_short_link(value)
+            while Recipe.objects.filter(
+                short_link=self.short_link,
+            ).exclude(pk=self.pk).exists():
+                value += 1
+                self.short_link = self.generate_short_link(value)
             super().save(update_fields=('short_link',))
             return
         super().save(*args, **kwargs)
-
-    class Meta:
-        verbose_name = 'рецепт'
-        verbose_name_plural = 'рецепты'
-        ordering = ('-created_at',)
 
 
 class RecipeIngredient(models.Model):
@@ -142,6 +150,10 @@ class RecipeIngredient(models.Model):
         ]
         verbose_name = 'ингредиент в рецепте'
         verbose_name_plural = 'ингредиенты в рецептах'
+        ordering = ('id',)
+
+    def __str__(self):
+        return f'{self.recipe} — {self.ingredient}'
 
 
 class Favorite(models.Model):
@@ -166,6 +178,10 @@ class Favorite(models.Model):
         ]
         verbose_name = 'избранный рецепт'
         verbose_name_plural = 'избранные рецепты'
+        ordering = ('id',)
+
+    def __str__(self):
+        return f'{self.user} — {self.recipe}'
 
 
 class ShoppingCart(models.Model):
@@ -190,6 +206,7 @@ class ShoppingCart(models.Model):
         ]
         verbose_name = 'рецепт в списке покупок'
         verbose_name_plural = 'рецепты в списках покупок'
+        ordering = ('id',)
 
     def __str__(self):
         return f"{self.user} — {self.recipe}"
@@ -217,3 +234,7 @@ class Subscription(models.Model):
         ]
         verbose_name = 'подписка'
         verbose_name_plural = 'подписки'
+        ordering = ('id',)
+
+    def __str__(self):
+        return f'{self.user} — {self.author}'
