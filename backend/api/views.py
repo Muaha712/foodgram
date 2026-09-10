@@ -57,7 +57,8 @@ class RecipeViewSet(viewsets.ModelViewSet):
     """Основной API для рецептов (с эндпоинтами)."""
     queryset = Recipe.objects.all()
     serializer_class = RecipeSerializer
-    permission_classes = (permissions.IsAuthenticatedOrReadOnly, IsAuthorRecipe)
+    permission_classes = (
+        permissions.IsAuthenticatedOrReadOnly, IsAuthorRecipe)
     filterset_class = RecipeFilter
 
     def get_queryset(self):
@@ -154,7 +155,8 @@ class RecipeViewSet(viewsets.ModelViewSet):
         """Вернуть короткую ссылку на рецепт."""
         recipe = self.get_object()
         return Response({
-            'short-link': request.build_absolute_uri(f'/s/{recipe.short_link}'),
+            'short-link': request.build_absolute_uri(
+                f'/s/{recipe.short_link}'),
         })
 
     @action(
