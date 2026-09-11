@@ -1,6 +1,19 @@
 from django.contrib import admin
 
-from .models import Favorite, Tag, Ingredient, Recipe
+from .models import (
+    Favorite,
+    Ingredient,
+    Recipe,
+    RecipeIngredient,
+    Tag,
+)
+
+
+class RecipeIngredientInline(admin.TabularInline):
+    model = RecipeIngredient
+    extra = 1
+    fields = ('ingredient', 'amount')
+    autocomplete_fields = ('ingredient',)
 
 
 @admin.register(Tag)
@@ -21,7 +34,9 @@ class RecipeAdmin(admin.ModelAdmin):
     list_display = ('name', 'author', 'cooking_time', 'favorites_count')
     list_filter = ('tags', 'author')
     search_fields = ('name', 'author__username')
-    readonly_fields = ('favorites_count',)
+    readonly_fields = ('favorites_count', 'short_link')
+    filter_horizontal = ('tags', 'ingredients',)
+    inlines = [RecipeIngredientInline]
 
     @admin.display(description='Добавлений в избранное')
     def favorites_count(self, obj):
