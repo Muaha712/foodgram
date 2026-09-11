@@ -127,19 +127,19 @@ class RecipeSerializer(serializers.ModelSerializer):
         ingredients = obj.recipe_ingredients.all()
         return RecipeIngredientSerializer(ingredients, many=True).data
 
-    def _check_is(self, obj, attr_name):
+    def _check_user_relation(self, obj, relation):
         request = self.context.get('request')
         return (
             request is not None
             and request.user.is_authenticated
-            and obj.id in getattr(request, attr_name, set())
+            and relation.filter(user=request.user).exists()
         )
 
     def get_is_favorited(self, obj):
-        return self._check_is(obj, 'favorite_ids')
+        return self._check_user_relation(obj, obj.favorited_by)
 
     def get_is_in_shopping_cart(self, obj):
-        return self._check_is(obj, 'cart_ids')
+        return self._check_user_relation(obj, obj.in_shopping_carts)
 
 
 class RecipeIngredientInputSerializer(serializers.ModelSerializer):

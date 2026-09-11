@@ -54,22 +54,9 @@ class RecipeViewSet(viewsets.ModelViewSet):
     filterset_class = RecipeFilter
 
     def get_queryset(self):
-        queryset = Recipe.objects.select_related('author').prefetch_related(
+        return Recipe.objects.select_related('author').prefetch_related(
             'tags', 'recipe_ingredients__ingredient',
-        )
-
-        if self.request.user.is_authenticated:
-            favorite_ids = Favorite.objects.filter(
-                user=self.request.user
-            ).values_list('recipe_id', flat=True)
-            cart_ids = ShoppingCart.objects.filter(
-                user=self.request.user
-            ).values_list('recipe_id', flat=True)
-
-            self.request.favorite_ids = set(favorite_ids)
-            self.request.cart_ids = set(cart_ids)
-
-        return queryset.distinct()
+        ).distinct()
 
     def get_serializer_class(self):
         if self.action in ('create', 'partial_update'):

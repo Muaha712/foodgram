@@ -28,3 +28,11 @@ class User(AbstractUser):
         unique=True,
     )
     avatar = models.ImageField(upload_to='avatars', blank=True, null=True)
+
+    class Meta:
+        verbose_name = 'пользователь'
+        verbose_name_plural = 'пользователи'
+        ordering = ('username',)
+
+    def __str__(self):
+        return self.username

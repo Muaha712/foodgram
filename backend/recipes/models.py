@@ -99,6 +99,19 @@ class Recipe(models.Model):
     def __str__(self):
         return self.name
 
+    def save(self, *args, **kwargs):
+        if not self.short_link:
+            super().save(*args, **kwargs)
+            value = self.pk
+            while Recipe.objects.filter(
+                short_link=self.short_link,
+            ).exclude(pk=self.pk).exists():
+                value += 1
+                self.short_link = self.generate_short_link(value)
+            super().save(update_fields=('short_link',))
+            return
+        super().save(*args, **kwargs)
+
     def generate_short_link(self, value=None):
         """Генерирует короткую ссылку на основе ID рецепта."""
         alphabet = string.ascii_letters + string.digits
@@ -110,20 +123,6 @@ class Recipe(models.Model):
             value, remainder = divmod(value, len(alphabet))
             short = alphabet[remainder] + short
         return short
-
-    def save(self, *args, **kwargs):
-        if not self.short_link:
-            super().save(*args, **kwargs)
-            value = self.pk
-            self.short_link = self.generate_short_link(value)
-            while Recipe.objects.filter(
-                short_link=self.short_link,
-            ).exclude(pk=self.pk).exists():
-                value += 1
-                self.short_link = self.generate_short_link(value)
-            super().save(update_fields=('short_link',))
-            return
-        super().save(*args, **kwargs)
 
 
 class RecipeIngredient(models.Model):
@@ -150,7 +149,7 @@ class RecipeIngredient(models.Model):
         ]
         verbose_name = 'ингредиент в рецепте'
         verbose_name_plural = 'ингредиенты в рецептах'
-        ordering = ('id',)
+        ordering = ('recipe', 'ingredient')
 
     def __str__(self):
         return f'{self.recipe} — {self.ingredient}'
@@ -178,7 +177,7 @@ class Favorite(models.Model):
         ]
         verbose_name = 'избранный рецепт'
         verbose_name_plural = 'избранные рецепты'
-        ordering = ('id',)
+        ordering = ('user',)
 
     def __str__(self):
         return f'{self.user} — {self.recipe}'
@@ -206,7 +205,7 @@ class ShoppingCart(models.Model):
         ]
         verbose_name = 'рецепт в списке покупок'
         verbose_name_plural = 'рецепты в списках покупок'
-        ordering = ('id',)
+        ordering = ('user',)
 
     def __str__(self):
         return f"{self.user} — {self.recipe}"
@@ -234,7 +233,7 @@ class Subscription(models.Model):
         ]
         verbose_name = 'подписка'
         verbose_name_plural = 'подписки'
-        ordering = ('id',)
+        ordering = ('user',)
 
     def __str__(self):
         return f'{self.user} — {self.author}'
