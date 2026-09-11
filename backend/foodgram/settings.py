@@ -159,4 +159,8 @@ DJOSER = {
         'username', 'email', 'first_name', 'last_name', 'password'),
 }
 
+CSRF_TRUSTED_ORIGINS = [
+    'https://krabfoodgram.myftp.org',
+]
+
 AUTH_USER_MODEL = 'users.User'
