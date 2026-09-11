@@ -35,7 +35,7 @@ class RecipeAdmin(admin.ModelAdmin):
     list_filter = ('tags', 'author')
     search_fields = ('name', 'author__username')
     readonly_fields = ('favorites_count', 'short_link')
-    filter_horizontal = ('tags', 'ingredients',)
+    filter_horizontal = ('tags',)
     inlines = [RecipeIngredientInline]
 
     @admin.display(description='Добавлений в избранное')
