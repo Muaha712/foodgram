@@ -1,10 +1,8 @@
-from rest_framework.pagination import (
-    LimitOffsetPagination as BaseLimitOffsetPagination,
-)
+from rest_framework.pagination import PageNumberPagination
 
 from .constants import PAGINATION_LIMIT
 
 
-class LimitOffsetPagination(BaseLimitOffsetPagination):
-    default_limit = PAGINATION_LIMIT
-    limit_query_param = 'limit'
+class LimitOffsetPagination(PageNumberPagination):
+    page_size = PAGINATION_LIMIT
+    page_size_query_param = 'limit'
